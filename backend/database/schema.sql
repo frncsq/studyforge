@@ -69,6 +69,15 @@ CREATE TABLE flashcards (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Create the summaries table.
+-- A summary is a generated explanation tied to a deck.
+CREATE TABLE summaries (
+    id SERIAL PRIMARY KEY,
+    deck_id INTEGER NOT NULL REFERENCES decks(id) ON DELETE CASCADE,
+    content TEXT NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Create the quizzes table.
 -- A quiz is a set of questions the user can answer.
 CREATE TABLE quizzes (
@@ -86,5 +95,18 @@ CREATE TABLE quizzes (
     description TEXT,
 
     -- created_at: the date and time the quiz was created.
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Create the quiz_questions table.
+-- This stores generated multiple choice and true/false questions for a quiz.
+CREATE TABLE quiz_questions (
+    id SERIAL PRIMARY KEY,
+    quiz_id INTEGER NOT NULL REFERENCES quizzes(id) ON DELETE CASCADE,
+    question TEXT NOT NULL,
+    options JSONB NOT NULL,
+    answer TEXT NOT NULL,
+    explanation TEXT,
+    question_type VARCHAR(32) NOT NULL DEFAULT 'multiple_choice',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );

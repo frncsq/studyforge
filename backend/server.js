@@ -2,7 +2,10 @@ const express = require("express");
 const cors = require("cors");
 const dotenv = require("dotenv");
 const { port } = require("./config/env");
-const { pool, testConnection } = require("./config/db");
+const { testConnection } = require("./config/db");
+const authRoutes = require("./routes/authRoutes");
+const deckRoutes = require("./routes/deckRoutes");
+const geminiRoutes = require("./routes/geminiRoutes");
 
 dotenv.config();
 
@@ -17,6 +20,10 @@ app.get("/", (req, res) => {
     message: "StudyForge API Running",
   });
 });
+
+app.use("/api/auth", authRoutes);
+app.use("/api/decks", deckRoutes);
+app.use("/api", geminiRoutes);
 
 app.use((req, res, next) => {
   const error = new Error("Route not found");
