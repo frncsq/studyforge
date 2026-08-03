@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { ArrowRight, Bell, BrainCircuit, Clock3, Layers3, PencilLine, Sparkles, Trophy, Zap } from 'lucide-react'
+import { ArrowRight, BrainCircuit, Layers3, PencilLine, Sparkles, Trophy } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import Card from '../components/common/Card'
 import Button from '../components/common/Button'
-import ProgressBar from '../components/common/ProgressBar'
 import LoadingSpinner from '../components/common/LoadingSpinner'
 import { useAuth } from '../context/AuthContext'
 import api from '../services/api'
-import toast from 'react-hot-toast'
 
 export default function DashboardPage() {
   const { user } = useAuth()
@@ -34,6 +32,7 @@ export default function DashboardPage() {
 
   const firstName = user?.name ? user.name.split(' ')[0] : 'Learner'
   const totalCards = decks.reduce((acc, d) => acc + (d.flashcards_count || 0), 0)
+  const totalQuizzes = decks.reduce((acc, d) => acc + (d.quizzes_count || 0), 0)
 
   return (
     <div className="space-y-6">
@@ -41,54 +40,46 @@ export default function DashboardPage() {
         <div>
           <p className="text-sm font-medium uppercase tracking-[0.2em] text-indigo-100">Welcome back</p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-            {firstName}, your study momentum is strong.
+            Hey {firstName}, ready to study?
           </h1>
         </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => toast('No new notifications.', { icon: '🔔' })}
-            className="rounded-xl bg-white/10 p-2.5 text-white transition hover:bg-white/15"
-          >
-            <Bell size={18} />
-          </button>
-          <Button
-            variant="secondary"
-            onClick={() => navigate('/decks?tab=create')}
-            className="bg-white text-indigo-700 hover:bg-slate-100 shadow-md"
-          >
-            <Sparkles size={16} className="mr-2" /> AI Generate Deck
-          </Button>
-        </div>
+        <Button
+          variant="secondary"
+          onClick={() => navigate('/decks?tab=create')}
+          className="bg-white text-indigo-700 hover:bg-slate-100 shadow-md"
+        >
+          <Sparkles size={16} className="mr-2" /> AI Generate Deck
+        </Button>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }}>
           <Card className="h-full p-5">
-            <p className="text-sm text-slate-500">Total Decks Saved</p>
+            <p className="text-sm text-slate-500">Total Decks</p>
             <div className="mt-4 flex items-end justify-between gap-2">
               <p className="text-3xl font-bold text-slate-800">{decks.length}</p>
-              <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-600">Active Decks</span>
+              <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-600">Decks</span>
             </div>
           </Card>
         </motion.div>
 
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.16 }}>
           <Card className="h-full p-5">
-            <p className="text-sm text-slate-500">Total Active Cards</p>
+            <p className="text-sm text-slate-500">Total Flashcards</p>
             <div className="mt-4 flex items-end justify-between gap-2">
               <p className="text-3xl font-bold text-slate-800">{totalCards}</p>
-              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-600">Flashcards</span>
+              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-600">Cards</span>
             </div>
           </Card>
         </motion.div>
 
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.24 }}>
           <Card className="h-full p-5">
-            <p className="text-sm text-slate-500">Active Study Streak</p>
+            <p className="text-sm text-slate-500">Total Quizzes</p>
             <div className="mt-4 flex items-end justify-between gap-2">
-              <p className="text-3xl font-bold text-slate-800">12 Days</p>
-              <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-600">⚡ Streak</span>
+              <p className="text-3xl font-bold text-slate-800">{totalQuizzes}</p>
+              <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-600">Quizzes</span>
             </div>
           </Card>
         </motion.div>
@@ -155,57 +146,47 @@ export default function DashboardPage() {
           )}
         </Card>
 
-        <div className="space-y-6">
-          <Card className="p-6">
-            <h2 className="text-xl font-bold text-slate-800">Quick Actions</h2>
-            <div className="mt-5 grid gap-3">
-              <button
-                onClick={() => navigate('/decks?tab=create')}
-                className="flex items-center justify-between rounded-2xl border border-indigo-100 bg-indigo-50 px-4 py-3.5 text-left text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <Sparkles size={18} /> Generate Deck with AI
-                </span>
-                <ArrowRight size={16} />
-              </button>
-              <button
-                onClick={() => navigate('/decks')}
-                className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-left text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-100"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <Layers3 size={18} /> My Saved Decks
-                </span>
-                <ArrowRight size={16} />
-              </button>
-              <button
-                onClick={() => navigate('/study')}
-                className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-left text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-100"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <BrainCircuit size={18} /> Study Mode (Flashcards)
-                </span>
-                <ArrowRight size={16} />
-              </button>
-              <button
-                onClick={() => navigate('/quiz')}
-                className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-left text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-100"
-              >
-                <span className="inline-flex items-center gap-2">
-                  <Trophy size={18} /> Take Quiz
-                </span>
-                <ArrowRight size={16} />
-              </button>
-            </div>
-          </Card>
-
-          <Card className="p-6">
-            <h2 className="text-xl font-bold text-slate-800">Study Retention</h2>
-            <div className="mt-6 space-y-4">
-              <ProgressBar value={88} label="Weekly Recall Rate" />
-              <ProgressBar value={74} label="Quiz Accuracy" />
-            </div>
-          </Card>
-        </div>
+        <Card className="p-6">
+          <h2 className="text-xl font-bold text-slate-800">Quick Actions</h2>
+          <div className="mt-5 grid gap-3">
+            <button
+              onClick={() => navigate('/decks?tab=create')}
+              className="flex items-center justify-between rounded-2xl border border-indigo-100 bg-indigo-50 px-4 py-3.5 text-left text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Sparkles size={18} /> Generate Deck with AI
+              </span>
+              <ArrowRight size={16} />
+            </button>
+            <button
+              onClick={() => navigate('/decks')}
+              className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-left text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-100"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Layers3 size={18} /> My Saved Decks
+              </span>
+              <ArrowRight size={16} />
+            </button>
+            <button
+              onClick={() => navigate('/study')}
+              className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-left text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-100"
+            >
+              <span className="inline-flex items-center gap-2">
+                <BrainCircuit size={18} /> Study Mode (Flashcards)
+              </span>
+              <ArrowRight size={16} />
+            </button>
+            <button
+              onClick={() => navigate('/quiz')}
+              className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-left text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-100"
+            >
+              <span className="inline-flex items-center gap-2">
+                <Trophy size={18} /> Take Quiz
+              </span>
+              <ArrowRight size={16} />
+            </button>
+          </div>
+        </Card>
       </div>
     </div>
   )

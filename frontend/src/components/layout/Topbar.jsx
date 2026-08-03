@@ -1,67 +1,39 @@
-import { Bell, Search, LogOut } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
-import { useAuth } from '../../context/AuthContext'
+import { Bell, Menu, Search } from 'lucide-react'
 import toast from 'react-hot-toast'
 
-export default function Topbar() {
-  const { user, logout } = useAuth()
-  const navigate = useNavigate()
-
-  const handleLogout = () => {
-    logout()
-    toast.success('Logged out successfully.')
-    navigate('/login')
-  }
-
-  const initials = user?.name
-    ? user.name
-        .split(' ')
-        .map((n) => n[0])
-        .join('')
-        .toUpperCase()
-        .slice(0, 2)
-    : 'SF'
-
+export default function Topbar({ onOpenMobile }) {
   return (
-    <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/80 backdrop-blur-xl">
-      <div className="flex items-center justify-between gap-4 px-6 py-4">
-        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500 shadow-sm w-64 md:w-80">
-          <Search size={16} className="text-slate-400" />
-          <input
-            type="text"
-            placeholder="Search decks, flashcards, lessons..."
-            className="bg-transparent text-sm text-slate-700 outline-none w-full"
-          />
+    <header className="sticky top-0 z-20 border-b border-[#E5E7EB] bg-white/80 backdrop-blur-xl">
+      <div className="flex items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+        <div className="flex items-center gap-3">
+          {/* Mobile Menu Button */}
+          <button
+            onClick={onOpenMobile}
+            className="rounded-lg border border-[#E5E7EB] bg-white p-2 text-[#6B7280] shadow-sm transition hover:bg-[#F3F4F6] hover:text-[#111827] lg:hidden"
+            title="Open Menu"
+          >
+            <Menu size={18} />
+          </button>
+
+          {/* Search Box */}
+          <div className="flex items-center gap-2.5 rounded-xl border border-[#E5E7EB] bg-[#F3F4F6]/60 px-3 py-2 text-sm text-[#6B7280] shadow-xs w-56 sm:w-72 md:w-80 transition-all focus-within:border-blue-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-100">
+            <Search size={16} className="text-[#6B7280] shrink-0" />
+            <input
+              type="text"
+              placeholder="Search decks, flashcards, lessons..."
+              className="bg-transparent text-sm text-[#111827] placeholder-[#6B7280] outline-none w-full"
+            />
+          </div>
         </div>
 
+        {/* Topbar Right Actions */}
         <div className="flex items-center gap-3">
           <button
             onClick={() => toast('No new notifications.', { icon: '🔔' })}
-            className="rounded-xl border border-slate-200 bg-white p-2 text-slate-600 shadow-sm transition hover:bg-slate-50"
+            className="rounded-xl border border-[#E5E7EB] bg-white p-2 text-[#6B7280] shadow-xs transition hover:bg-[#F3F4F6] hover:text-[#111827]"
             title="Notifications"
           >
-            <Bell size={16} />
-          </button>
-
-          <Link
-            to="/profile"
-            className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-sm transition hover:border-slate-300"
-          >
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-indigo-600 to-blue-500 text-xs font-bold text-white">
-              {initials}
-            </div>
-            <div className="hidden text-left sm:block">
-              <p className="text-sm font-semibold text-slate-800">{user?.name || 'Learner'}</p>
-              <p className="text-xs text-slate-500">{user?.email || 'StudyForge'}</p>
-            </div>
-          </Link>
-
-          <button
-            onClick={handleLogout}
-            className="rounded-xl border border-slate-200 bg-white p-2 text-rose-600 shadow-sm transition hover:bg-rose-50"
-            title="Logout"
-          >
-            <LogOut size={16} />
+            <Bell size={18} />
           </button>
         </div>
       </div>

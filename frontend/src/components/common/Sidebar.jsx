@@ -37,10 +37,9 @@ export default function Sidebar() {
             key={to}
             to={to}
             className={({ isActive }) =>
-              `flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-medium transition ${
-                isActive
-                  ? 'bg-indigo-50 text-indigo-700 shadow-sm ring-1 ring-indigo-100'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-800'
+              `flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-medium transition ${isActive
+                ? 'bg-indigo-50 text-indigo-700 shadow-sm ring-1 ring-indigo-100'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-800'
               }`
             }
           >
@@ -50,11 +49,6 @@ export default function Sidebar() {
         ))}
       </nav>
 
-      <div className="mt-10 rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-500 p-4 text-white shadow-xl shadow-indigo-200">
-        <p className="text-sm font-medium text-indigo-100">Daily streak</p>
-        <p className="mt-2 text-3xl font-bold">12 days</p>
-        <p className="mt-2 text-xs text-indigo-100">Keep your momentum going.</p>
-      </div>
     </aside>
   )
 }

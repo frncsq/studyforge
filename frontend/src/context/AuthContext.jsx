@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import api from '../services/api'
 
 const AuthContext = createContext(null)
@@ -7,8 +7,15 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [token, setToken] = useState(() => localStorage.getItem('studyforge_token') || null)
   const [isLoading, setIsLoading] = useState(true)
+  const skipNextLoadRef = useRef(false)
 
   useEffect(() => {
+    // Skip session restoration if login/register already set the user directly
+    if (skipNextLoadRef.current) {
+      skipNextLoadRef.current = false
+      return
+    }
+
     async function loadUser() {
       if (!token) {
         setUser(null)
@@ -40,8 +47,10 @@ export function AuthProvider({ children }) {
       const newToken = response.data.token
       const newUser = response.data.user
       localStorage.setItem('studyforge_token', newToken)
-      setToken(newToken)
+      skipNextLoadRef.current = true
       setUser(newUser)
+      setToken(newToken)
+      setIsLoading(false)
       return newUser
     } else {
       throw new Error(response.data.message || 'Login failed.')
@@ -55,8 +64,10 @@ export function AuthProvider({ children }) {
       const newUser = response.data.user
       if (newToken) {
         localStorage.setItem('studyforge_token', newToken)
-        setToken(newToken)
+        skipNextLoadRef.current = true
         setUser(newUser)
+        setToken(newToken)
+        setIsLoading(false)
       }
       return newUser
     } else {
