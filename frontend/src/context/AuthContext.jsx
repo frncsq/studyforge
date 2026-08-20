@@ -42,36 +42,46 @@ export function AuthProvider({ children }) {
   }, [token])
 
   const login = async (email, password) => {
-    const response = await api.post('/auth/login', { email, password })
-    if (response.data.success) {
-      const newToken = response.data.token
-      const newUser = response.data.user
-      localStorage.setItem('studyforge_token', newToken)
-      skipNextLoadRef.current = true
-      setUser(newUser)
-      setToken(newToken)
-      setIsLoading(false)
-      return newUser
-    } else {
-      throw new Error(response.data.message || 'Login failed.')
-    }
-  }
-
-  const register = async (name, email, password) => {
-    const response = await api.post('/auth/register', { name, email, password })
-    if (response.data.success) {
-      const newToken = response.data.token
-      const newUser = response.data.user
-      if (newToken) {
+    try {
+      const response = await api.post('/auth/login', { email, password })
+      if (response.data.success) {
+        const newToken = response.data.token
+        const newUser = response.data.user
         localStorage.setItem('studyforge_token', newToken)
         skipNextLoadRef.current = true
         setUser(newUser)
         setToken(newToken)
         setIsLoading(false)
+        return newUser
+      } else {
+        throw new Error(response.data.message || 'Login failed.')
       }
-      return newUser
-    } else {
-      throw new Error(response.data.message || 'Registration failed.')
+    } catch (error) {
+      const message = error.response?.data?.message || error.message || 'Login failed.'
+      throw new Error(message)
+    }
+  }
+
+  const register = async (name, email, password) => {
+    try {
+      const response = await api.post('/auth/register', { name, email, password })
+      if (response.data.success) {
+        const newToken = response.data.token
+        const newUser = response.data.user
+        if (newToken) {
+          localStorage.setItem('studyforge_token', newToken)
+          skipNextLoadRef.current = true
+          setUser(newUser)
+          setToken(newToken)
+          setIsLoading(false)
+        }
+        return newUser
+      } else {
+        throw new Error(response.data.message || 'Registration failed.')
+      }
+    } catch (error) {
+      const message = error.response?.data?.message || error.message || 'Registration failed.'
+      throw new Error(message)
     }
   }
 

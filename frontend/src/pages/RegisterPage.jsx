@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { ArrowRight, User, Mail, Lock, Sparkles } from 'lucide-react'
+import { User, Mail, Lock, Sparkles } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import Button from '../components/common/Button'
@@ -49,24 +49,22 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-indigo-50 via-slate-50 to-emerald-50 p-4">
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 dark:bg-slate-900">
       <motion.div
-        initial={{ opacity: 0, y: 16 }}
+        initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-lg rounded-[32px] border border-slate-200 bg-white/85 p-8 shadow-2xl shadow-indigo-100 backdrop-blur-sm"
+        transition={{ duration: 0.3 }}
+        className="w-full max-w-sm"
       >
-        <div className="mb-8 flex items-center justify-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-500 shadow-lg shadow-indigo-200">
-            <Sparkles className="h-6 w-6 text-white" />
-          </div>
-        </div>
-
         <div className="mb-8 text-center">
-          <h1 className="text-3xl font-bold text-slate-800">Create account</h1>
-          <p className="mt-2 text-sm text-slate-500">Start building smarter study habits today.</p>
+          <div className="mb-4 inline-flex items-center justify-center rounded-xl bg-brand-600 p-2.5">
+            <Sparkles size={20} className="text-white" />
+          </div>
+          <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100">Create your account</h1>
+          <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">Start building smarter study habits.</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-4">
           <Input
             label="Full name"
             id="name"
@@ -74,7 +72,7 @@ export default function RegisterPage() {
             placeholder="Ava Thompson"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            icon={<User size={16} />}
+            icon={<User size={15} />}
             required
           />
           <Input
@@ -84,7 +82,7 @@ export default function RegisterPage() {
             placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            icon={<Mail size={16} />}
+            icon={<Mail size={15} />}
             required
           />
           <Input
@@ -94,7 +92,7 @@ export default function RegisterPage() {
             placeholder="At least 6 characters"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            icon={<Lock size={16} />}
+            icon={<Lock size={15} />}
             required
           />
           <Input
@@ -104,30 +102,23 @@ export default function RegisterPage() {
             placeholder="Repeat password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            icon={<Lock size={16} />}
+            icon={<Lock size={15} />}
             required
           />
 
           <Button
             type="submit"
-            variant="primary"
-            className="w-full justify-center gap-2 py-3 text-base"
+            className="w-full justify-center py-2.5"
             disabled={isSubmitting}
           >
-            {isSubmitting ? (
-              <LoadingSpinner size="sm" />
-            ) : (
-              <>
-                Create account <ArrowRight size={18} />
-              </>
-            )}
+            {isSubmitting ? <LoadingSpinner size="sm" /> : 'Create account'}
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-500">
+        <p className="mt-5 text-center text-sm text-slate-500 dark:text-slate-400">
           Already have an account?{' '}
-          <Link to="/login" className="font-semibold text-indigo-600 hover:underline">
-            Log in
+          <Link to="/login" className="font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300">
+            Sign in
           </Link>
         </p>
       </motion.div>

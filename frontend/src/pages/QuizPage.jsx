@@ -1,11 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { ArrowLeft, ArrowRight, Clock3, Trophy, BrainCircuit, CheckCircle2, XCircle, Zap, ShieldAlert } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Clock3, Trophy, CheckCircle2, XCircle, ArrowUp, ArrowDown } from 'lucide-react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
-import Button from '../components/common/Button'
 import ResultModal from '../components/ui/ResultModal'
 import LoadingSpinner from '../components/common/LoadingSpinner'
-import Card from '../components/common/Card'
 import api from '../services/api'
 import toast from 'react-hot-toast'
 import { quizQuestions as defaultQuizBank } from '../data/quizQuestions'
@@ -17,10 +15,8 @@ export default function QuizPage() {
 
   const [decks, setDecks] = useState([])
   const [selectedDeck, setSelectedDeck] = useState(null)
-
-  // Quiz configuration states
-  const [selectedItemCount, setSelectedItemCount] = useState(10) // 5, 10, 15, 20
-  const [difficultyMode, setDifficultyMode] = useState('hard') // 'standard' | 'hard'
+  const [selectedItemCount, setSelectedItemCount] = useState(10)
+  const [difficultyMode, setDifficultyMode] = useState('hard')
 
   const [fullPool, setFullPool] = useState([])
   const [questions, setQuestions] = useState([])
@@ -30,14 +26,18 @@ export default function QuizPage() {
   const [showResult, setShowResult] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
 
-  // Timer state (seconds)
+  const [textInputVal, setTextInputVal] = useState('')
+  const [orderingList, setOrderingList] = useState([])
+  const [matchingSelections, setMatchingSelections] = useState({})
+
   const [timeLeft, setTimeLeft] = useState(180)
 
-  // Helper to shuffle choices
-  const prepareQuestions = (rawQuestions, count, mode) => {
+  const prepareQuestions = (rawQuestions, count) => {
     let pool = [...rawQuestions]
-
-    // If pool is smaller than target count, pad with default quiz bank
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]]
+    }
     if (pool.length < count) {
       const needed = count - pool.length
       const extra = defaultQuizBank.slice(0, needed).map((q) => ({
@@ -46,30 +46,20 @@ export default function QuizPage() {
         choices: q.choices,
         correctAnswer: q.correctAnswer,
         explanation: q.explanation || '',
-        type: 'multipleChoice',
+        type: 'multiple_choice',
       }))
       pool = [...pool, ...extra]
     }
-
-    // Take required item count
-    const sliced = pool.slice(0, count)
-
-    // Shuffle options for each question
-    return sliced.map((q) => {
+    return pool.slice(0, count).map((q) => {
       const choices = [...(q.choices || [])]
-      // Fisher-Yates shuffle
       for (let i = choices.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1))
-          ;[choices[i], choices[j]] = [choices[j], choices[i]]
+        const j = Math.floor(Math.random() * (i + 1));
+        [choices[i], choices[j]] = [choices[j], choices[i]]
       }
-      return {
-        ...q,
-        choices,
-      }
+      return { ...q, choices }
     })
   }
 
-  // Load Decks & Selected Deck Questions
   useEffect(() => {
     async function loadQuizData() {
       setIsLoading(true)
@@ -87,106 +77,91 @@ export default function QuizPage() {
               const deckData = detailResponse.data.deck
               setSelectedDeck(deckData)
 
-              const mcqs = (deckData.quiz?.multipleChoice || []).map((q) => ({
-                id: q.id || Math.random(),
-                question: q.question,
-                choices: q.options || [],
-                correctAnswer: q.answer,
-                explanation: q.explanation,
-                type: 'multipleChoice',
-              }))
+              let combined = []
+              if (Array.isArray(deckData.quiz?.allQuestions) && deckData.quiz.allQuestions.length > 0) {
+                combined = deckData.quiz.allQuestions.map((q) => ({
+                  id: q.id || Math.random(),
+                  question: q.question,
+                  choices: Array.isArray(q.options) ? q.options : [],
+                  correctAnswer: q.answer,
+                  explanation: q.explanation || '',
+                  type: String(q.type || 'multiple_choice').toLowerCase(),
+                  pairs: Array.isArray(q.pairs) ? q.pairs : [],
+                  items: Array.isArray(q.items) ? q.items : [],
+                  correctOrder: Array.isArray(q.correctOrder) ? q.correctOrder : [],
+                }))
+              } else {
+                const mcqs = (deckData.quiz?.multipleChoice || []).map((q) => ({
+                  id: q.id || Math.random(),
+                  question: q.question,
+                  choices: q.options || [],
+                  correctAnswer: q.answer,
+                  explanation: q.explanation,
+                  type: 'multiple_choice',
+                }))
+                const tfs = (deckData.quiz?.trueFalse || []).map((q) => ({
+                  id: q.id || Math.random(),
+                  question: q.question,
+                  choices: ['True', 'False'],
+                  correctAnswer: q.answer ? 'True' : 'False',
+                  explanation: '',
+                  type: 'true_false',
+                }))
+                combined = [...mcqs, ...tfs]
+              }
 
-              const tfs = (deckData.quiz?.trueFalse || []).map((q) => ({
-                id: q.id || Math.random(),
-                question: `True or False: ${q.question}`,
-                choices: ['True', 'False'],
-                correctAnswer: q.answer ? 'True' : 'False',
-                explanation: '',
-                type: 'trueFalse',
-              }))
-
-              const combined = [...mcqs, ...tfs]
               const finalPool = combined.length > 0 ? combined : defaultQuizBank
               setFullPool(finalPool)
-
-              const prepared = prepareQuestions(finalPool, selectedItemCount, difficultyMode)
-              setQuestions(prepared)
-
-              // Set timer based on difficulty (Standard: 30s/q, Hard: 18s/q)
+              setQuestions(prepareQuestions(finalPool, selectedItemCount))
               const timePerQuestion = difficultyMode === 'hard' ? 18 : 30
               setTimeLeft(selectedItemCount * timePerQuestion)
             }
           } else {
-            // Fallback default quiz bank if no decks exist
             setFullPool(defaultQuizBank)
-            const prepared = prepareQuestions(defaultQuizBank, selectedItemCount, difficultyMode)
-            setQuestions(prepared)
+            setQuestions(prepareQuestions(defaultQuizBank, selectedItemCount))
             const timePerQuestion = difficultyMode === 'hard' ? 18 : 30
             setTimeLeft(selectedItemCount * timePerQuestion)
           }
         }
       } catch (error) {
         console.error('Failed to load quiz data:', error)
-        toast.error('Using default high-difficulty question bank.')
+        toast.error('Using default question bank.')
         setFullPool(defaultQuizBank)
-        const prepared = prepareQuestions(defaultQuizBank, selectedItemCount, difficultyMode)
-        setQuestions(prepared)
+        setQuestions(prepareQuestions(defaultQuizBank, selectedItemCount))
         const timePerQuestion = difficultyMode === 'hard' ? 18 : 30
         setTimeLeft(selectedItemCount * timePerQuestion)
       } finally {
         setIsLoading(false)
       }
     }
-
     loadQuizData()
   }, [deckId])
 
-  // Handle item count or difficulty change
-  const handleItemCountChange = (count) => {
-    setSelectedItemCount(count)
-    setCurrentIndex(0)
-    setSelectedAnswer(null)
-    setScore(0)
-    setShowResult(false)
+  const currentQuestion = questions[currentIndex]
 
-    const prepared = prepareQuestions(fullPool, count, difficultyMode)
-    setQuestions(prepared)
-    const timePerQuestion = difficultyMode === 'hard' ? 18 : 30
-    setTimeLeft(count * timePerQuestion)
-    toast.success(`Quiz updated to ${count} questions!`)
-  }
-
-  const handleDifficultyChange = (mode) => {
-    setDifficultyMode(mode)
-    setCurrentIndex(0)
-    setSelectedAnswer(null)
-    setScore(0)
-    setShowResult(false)
-
-    const prepared = prepareQuestions(fullPool, selectedItemCount, mode)
-    setQuestions(prepared)
-    const timePerQuestion = mode === 'hard' ? 18 : 30
-    setTimeLeft(selectedItemCount * timePerQuestion)
-    toast.success(`Difficulty set to ${mode.toUpperCase()} mode!`)
-  }
-
-  // Timer countdown effect
   useEffect(() => {
-    if (questions.length === 0 || showResult) return
+    if (!currentQuestion) return
+    setSelectedAnswer(null)
+    setTextInputVal('')
+    setMatchingSelections({})
 
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer)
-          setShowResult(true)
-          return 0
-        }
-        return prev - 1
-      })
-    }, 1000)
+    if (currentQuestion.type === 'ordering' && currentQuestion.items) {
+      setOrderingList([...currentQuestion.items])
+    } else if (currentQuestion.type === 'ordering' && currentQuestion.choices) {
+      setOrderingList([...currentQuestion.choices])
+    }
+  }, [currentIndex, currentQuestion?.id])
 
+  // Timer
+  useEffect(() => {
+    if (difficultyMode !== 'hard' || showResult || isLoading) return
+    if (timeLeft <= 0) {
+      setShowResult(true)
+      return
+    }
+    const timer = setInterval(() => setTimeLeft((t) => t - 1), 1000)
     return () => clearInterval(timer)
-  }, [questions, showResult])
+  }, [difficultyMode, showResult, isLoading, timeLeft])
 
   const handleSelectDeckChange = (e) => {
     const newId = e.target.value
@@ -194,278 +169,401 @@ export default function QuizPage() {
     navigate(`/quiz?deckId=${newId}`)
   }
 
-  const currentQuestion = questions[currentIndex]
-  const progress = questions.length > 0 ? ((currentIndex + 1) / questions.length) * 100 : 0
-  const scoreLabel = useMemo(() => `${score}/${questions.length}`, [score, questions.length])
-
-  const formatTimer = (seconds) => {
-    const mins = Math.floor(seconds / 60)
-    const secs = seconds % 60
-    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
-  }
-
-  const handleAnswerSelect = (choice) => {
-    if (selectedAnswer !== null) return // Answered already
-    setSelectedAnswer(choice)
-
-    if (choice.trim().toLowerCase() === String(currentQuestion.correctAnswer).trim().toLowerCase()) {
-      setScore((prev) => prev + 1)
-      toast.success('Correct answer!', { duration: 1500 })
-    } else {
-      toast.error(`Incorrect. Answer is: ${currentQuestion.correctAnswer}`, { duration: 2000 })
+  const handleAnswerSelect = (answer) => {
+    if (selectedAnswer !== null) return
+    setSelectedAnswer(answer)
+    if (answer === currentQuestion.correctAnswer) {
+      setScore((s) => s + 1)
     }
   }
 
-  const handleNext = () => {
+  const handleTextSubmit = () => {
+    if (selectedAnswer !== null) return
+    const userAns = textInputVal.trim()
+    const correct = String(currentQuestion.correctAnswer || '').trim()
+    const isCorrect = userAns.toLowerCase() === correct.toLowerCase()
+    setSelectedAnswer(isCorrect ? correct : userAns)
+    if (isCorrect) setScore((s) => s + 1)
+  }
+
+  const handleMatchingSubmit = () => {
+    if (selectedAnswer !== null) return
+    const isCorrect = Object.entries(matchingSelections).every(
+      ([idx, val]) => val === currentQuestion.pairs?.[Number(idx)]?.match
+    )
+    setSelectedAnswer(isCorrect ? 'correct' : 'incorrect')
+    if (isCorrect) setScore((s) => s + 1)
+  }
+
+  const moveOrderingItem = (from, to) => {
+    if (to < 0 || to >= orderingList.length) return
+    const newList = [...orderingList]
+    const [item] = newList.splice(from, 1)
+    newList.splice(to, 0, item)
+    setOrderingList(newList)
+  }
+
+  const submitOrdering = () => {
+    if (selectedAnswer !== null) return
+    const correct = currentQuestion.correctOrder || currentQuestion.choices || []
+    const isCorrect = orderingList.every((item, i) => item === correct[i])
+    setSelectedAnswer(isCorrect ? 'correct' : 'incorrect')
+    if (isCorrect) setScore((s) => s + 1)
+  }
+
+  const nextQuestion = () => {
     if (currentIndex < questions.length - 1) {
-      setCurrentIndex((prev) => prev + 1)
-      setSelectedAnswer(null)
+      setCurrentIndex((i) => i + 1)
     } else {
       setShowResult(true)
     }
   }
 
-  const handlePrevious = () => {
-    if (currentIndex > 0) {
-      setCurrentIndex((prev) => prev - 1)
-      setSelectedAnswer(null)
-    }
-  }
-
-  const handleRetry = () => {
+  const restartQuiz = () => {
+    setQuestions(prepareQuestions(fullPool, selectedItemCount))
     setCurrentIndex(0)
     setSelectedAnswer(null)
     setScore(0)
-    const prepared = prepareQuestions(fullPool, selectedItemCount, difficultyMode)
-    setQuestions(prepared)
+    setShowResult(false)
+    setTextInputVal('')
     const timePerQuestion = difficultyMode === 'hard' ? 18 : 30
     setTimeLeft(selectedItemCount * timePerQuestion)
-    setShowResult(false)
   }
+
+  const formatTime = (s) => {
+    const m = Math.floor(s / 60)
+    const sec = s % 60
+    return `${m}:${sec.toString().padStart(2, '0')}`
+  }
+
+  const totalMC = questions.filter((q) => q.type === 'multiple_choice' || q.type === 'scenario').length
+  const totalTF = questions.filter((q) => q.type === 'true_false').length
+  const totalFB = questions.filter((q) => q.type === 'fill_blank').length
+  const totalID = questions.filter((q) => q.type === 'identification').length
+  const totalMatch = questions.filter((q) => q.type === 'matching').length
+  const totalOrder = questions.filter((q) => q.type === 'ordering').length
+
+  const typeBadge = (type) => {
+    const styles = {
+      multiple_choice: 'bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400',
+      scenario: 'bg-purple-50 text-purple-600 dark:bg-purple-900/20 dark:text-purple-400',
+      true_false: 'bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400',
+      fill_blank: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400',
+      identification: 'bg-rose-50 text-rose-600 dark:bg-rose-900/20 dark:text-rose-400',
+      matching: 'bg-cyan-50 text-cyan-600 dark:bg-cyan-900/20 dark:text-cyan-400',
+      ordering: 'bg-orange-50 text-orange-600 dark:bg-orange-900/20 dark:text-orange-400',
+    }
+    const labels = {
+      multiple_choice: 'MC',
+      scenario: 'Scenario',
+      true_false: 'T/F',
+      fill_blank: 'Fill',
+      identification: 'ID',
+      matching: 'Match',
+      ordering: 'Order',
+    }
+    return (
+      <span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${styles[type] || styles.multiple_choice}`}>
+        {labels[type] || type}
+      </span>
+    )
+  }
+
+  const progress = questions.length > 0 ? ((currentIndex + 1) / questions.length) * 100 : 0
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2 }}
-      className="mx-auto max-w-[780px] p-4 sm:p-0 space-y-4"
+      className="mx-auto max-w-2xl space-y-4"
     >
-      {/* Header Card */}
-      <div className="rounded-[14px] border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
-        <div className="flex flex-col gap-3.5">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <h1 className="text-[24px] sm:text-[26px] font-bold tracking-tight text-slate-800 leading-tight">
-              {selectedDeck ? selectedDeck.title : 'Quiz Checkpoint'}
-            </h1>
-
-            {/* Compact Right Badges */}
-            <div className="flex items-center gap-2 text-[13px]">
-              <div className="inline-flex h-[32px] items-center gap-1.5 rounded-[8px] border border-slate-200/80 bg-slate-50 px-2.5 font-medium text-slate-600">
-                <span className="text-slate-400">Q:</span>
-                <span className="font-semibold text-slate-800">{questions.length > 0 ? currentIndex + 1 : 0}/{questions.length}</span>
-              </div>
-
-              <div className={`inline-flex h-[32px] items-center gap-1.5 rounded-[8px] border px-2.5 font-medium ${timeLeft < 30 ? 'border-rose-200 bg-rose-50 text-rose-700 animate-pulse' : 'border-slate-200/80 bg-slate-50 text-slate-700'
-                }`}>
-                <Clock3 size={14} className={timeLeft < 30 ? 'text-rose-600' : 'text-indigo-600'} />
-                <span>{formatTimer(timeLeft)}</span>
-              </div>
-
-              <div className="inline-flex h-[32px] items-center gap-1.5 rounded-[8px] border border-indigo-100 bg-indigo-50/60 px-2.5 font-semibold text-indigo-700">
-                <Trophy size={14} className="text-indigo-600" />
-                <span>{scoreLabel}</span>
-              </div>
-            </div>
+      {/* Header */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-600 dark:text-brand-400">Quiz</p>
+            <h1 className="mt-0.5 text-base font-semibold text-slate-800 dark:text-slate-100">{selectedDeck ? selectedDeck.title : 'Quiz'}</h1>
           </div>
-
-          {/* Interactive Toolbar: Deck Selector + Item Count Selector (5, 10, 15, 20) + Difficulty Toggle */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Deck Selector */}
-              {decks.length > 0 && (
-                <select
-                  value={selectedDeck?.id || ''}
-                  onChange={handleSelectDeckChange}
-                  className="h-[34px] rounded-[8px] border border-slate-200 bg-slate-50/80 px-2.5 text-[13px] font-medium text-slate-700 outline-none transition-all duration-200 hover:bg-slate-100 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 cursor-pointer max-w-[170px] sm:max-w-[200px] truncate"
-                >
-                  {decks.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.title}
-                    </option>
-                  ))}
-                </select>
-              )}
-
-              {/* Item Count Selection Pills (5, 10, 15, 20) */}
-              <div className="flex items-center gap-1 rounded-[8px] border border-slate-200/80 bg-slate-100/70 p-0.5">
-                <span className="px-2 text-[11px] font-bold text-slate-400 uppercase tracking-wider">Items:</span>
-                {[5, 10, 15, 20].map((count) => (
-                  <button
-                    key={count}
-                    onClick={() => handleItemCountChange(count)}
-                    className={`h-[26px] px-2.5 text-[12px] font-bold rounded-[6px] transition-all duration-200 ${selectedItemCount === count
-                      ? 'bg-indigo-600 text-white shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-                      }`}
-                  >
-                    {count}
-                  </button>
+          <div className="flex items-center gap-2">
+            {decks.length > 0 && (
+              <select
+                value={selectedDeck?.id || ''}
+                onChange={handleSelectDeckChange}
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 outline-none focus:border-brand-500 cursor-pointer dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300"
+              >
+                {decks.map((d) => (
+                  <option key={d.id} value={d.id}>{d.title}</option>
                 ))}
-              </div>
-            </div>
-
-            {/* Difficulty Toggle */}
-            <div className="flex items-center gap-1 rounded-[8px] border border-slate-200/80 bg-slate-100/70 p-0.5">
-              <button
-                onClick={() => handleDifficultyChange('standard')}
-                className={`flex h-[26px] items-center gap-1 px-2.5 text-[12px] font-semibold rounded-[6px] transition-all duration-200 ${difficultyMode === 'standard'
-                  ? 'bg-white text-slate-800 shadow-xs border border-slate-200'
-                  : 'text-slate-500 hover:text-slate-800'
-                  }`}
-              >
-                <Zap size={12} className="text-amber-500" />
-                Standard
-              </button>
-              <button
-                onClick={() => handleDifficultyChange('hard')}
-                className={`flex h-[26px] items-center gap-1 px-2.5 text-[12px] font-semibold rounded-[6px] transition-all duration-200 ${difficultyMode === 'hard'
-                  ? 'bg-gradient-to-r from-rose-600 to-indigo-600 text-white shadow-xs'
-                  : 'text-slate-500 hover:text-slate-800'
-                  }`}
-              >
-                <ShieldAlert size={12} className="text-rose-200" />
-                Hard
-              </button>
-            </div>
+              </select>
+            )}
+            {difficultyMode === 'hard' && !showResult && (
+              <span className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium ${
+                timeLeft < 30 ? 'bg-rose-50 text-rose-600 animate-pulse dark:bg-rose-900/20 dark:text-rose-400' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+              }`}>
+                <Clock3 size={12} /> {formatTime(timeLeft)}
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-2 py-1 text-xs font-medium text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+              <Trophy size={12} /> {score}/{questions.length}
+            </span>
           </div>
+        </div>
 
-          {/* Progress Bar */}
-          <div className="mt-1">
-            <div className="mb-1 flex items-center justify-between text-[12px] font-medium text-slate-500">
-              <span>Progress</span>
-              <span>{Math.round(progress)}%</span>
-            </div>
-            <div className="h-[6px] w-full overflow-hidden rounded-full bg-slate-100">
-              <div
-                className={`h-full rounded-full transition-all duration-200 ${difficultyMode === 'hard' ? 'bg-gradient-to-r from-indigo-600 to-rose-600' : 'bg-indigo-600'
-                  }`}
-                style={{ width: `${progress}%` }}
-              />
-            </div>
+        {/* Config row */}
+        <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 dark:border-slate-700">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">Count:</span>
+            {[5, 10, 15, 20].map((n) => (
+              <button
+                key={n}
+                onClick={() => {
+                  setSelectedItemCount(n)
+                  setQuestions(prepareQuestions(fullPool, n))
+                  setCurrentIndex(0)
+                  setSelectedAnswer(null)
+                  setScore(0)
+                  const tpq = difficultyMode === 'hard' ? 18 : 30
+                  setTimeLeft(n * tpq)
+                }}
+                className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
+                  selectedItemCount === n ? 'bg-brand-600 text-white' : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700'
+                }`}
+              >
+                {n}
+              </button>
+            ))}
           </div>
+          <div className="flex items-center gap-1.5">
+            <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">Mode:</span>
+            <button
+              onClick={() => {
+                setDifficultyMode((m) => m === 'hard' ? 'standard' : 'hard')
+              }}
+              className={`rounded px-2 py-0.5 text-[11px] font-medium transition ${
+                difficultyMode === 'hard' ? 'bg-rose-50 text-rose-600 dark:bg-rose-900/20 dark:text-rose-400' : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+              }`}
+            >
+              {difficultyMode === 'hard' ? 'Hard' : 'Standard'}
+            </button>
+          </div>
+        </div>
+
+        {/* Progress bar */}
+        <div className="mt-3">
+          <div className="h-1 w-full rounded-full bg-slate-100 dark:bg-slate-700">
+            <div className="h-full rounded-full bg-brand-600 transition-all duration-300" style={{ width: `${progress}%` }} />
+          </div>
+        </div>
+
+        {/* Type breakdown */}
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {totalMC > 0 && <span className="text-[10px] text-slate-400 dark:text-slate-500">MC: {totalMC}</span>}
+          {totalTF > 0 && <span className="text-[10px] text-slate-400 dark:text-slate-500">T/F: {totalTF}</span>}
+          {totalFB > 0 && <span className="text-[10px] text-slate-400 dark:text-slate-500">Fill: {totalFB}</span>}
+          {totalID > 0 && <span className="text-[10px] text-slate-400 dark:text-slate-500">ID: {totalID}</span>}
+          {totalMatch > 0 && <span className="text-[10px] text-slate-400 dark:text-slate-500">Match: {totalMatch}</span>}
+          {totalOrder > 0 && <span className="text-[10px] text-slate-400 dark:text-slate-500">Order: {totalOrder}</span>}
         </div>
       </div>
 
-      {/* Main Question Section */}
+      {/* Question Card */}
       {isLoading ? (
-        <Card className="rounded-[12px] py-14 text-center border border-slate-200/80 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
-          <LoadingSpinner size="lg" />
-          <p className="mt-3 text-[13px] text-slate-500">Loading quiz questions from database...</p>
-        </Card>
-      ) : questions.length > 0 && currentQuestion ? (
-        <div className="rounded-[12px] border border-slate-200/80 bg-white p-4 sm:p-5 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
-          <div className="mb-4 flex items-start justify-between gap-3">
-            <h2 className="text-[19px] sm:text-[21px] font-semibold leading-snug text-slate-800">
-              {currentQuestion.question}
-            </h2>
-            {difficultyMode === 'hard' && (
-              <span className="shrink-0 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-rose-700">
-                Hard
+        <div className="rounded-xl border border-slate-200 bg-white py-16 text-center dark:border-slate-700 dark:bg-slate-800">
+          <LoadingSpinner size="md" />
+          <p className="mt-3 text-sm text-slate-400 dark:text-slate-500">Loading questions...</p>
+        </div>
+      ) : currentQuestion && !showResult ? (
+        <div className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800">
+          <div className="flex items-start justify-between gap-3 mb-4">
+            <div className="flex items-center gap-2">
+              {typeBadge(currentQuestion.type)}
+              <span className="text-xs text-slate-400 dark:text-slate-500">
+                {currentIndex + 1}/{questions.length}
+              </span>
+            </div>
+            {currentQuestion.difficulty && (
+              <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                currentQuestion.difficulty === 'easy' ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400' :
+                currentQuestion.difficulty === 'hard' ? 'bg-rose-50 text-rose-600 dark:bg-rose-900/20 dark:text-rose-400' :
+                'bg-amber-50 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400'
+              }`}>
+                {currentQuestion.difficulty}
               </span>
             )}
           </div>
 
-          {/* Answer Choices Container - Compact Max Width */}
-          <div className="flex flex-col gap-2 max-w-[660px]">
-            {currentQuestion.choices.map((choice, index) => {
-              const isSelected = selectedAnswer === choice
-              const isCorrect = choice.trim().toLowerCase() === String(currentQuestion.correctAnswer).trim().toLowerCase()
-              const showCorrect = selectedAnswer !== null && isCorrect
-              const showWrong = selectedAnswer === choice && !isCorrect
+          <p className="text-sm font-medium text-slate-800 leading-relaxed dark:text-slate-100">{currentQuestion.question}</p>
 
-              // Clean markdown headers if present in data
-              const displayChoice = choice.replace(/^#+\s*/g, '').replace(/#+\s*/g, ' ').trim()
-
-              return (
-                <button
-                  key={`${currentIndex}-${choice}-${index}`}
-                  onClick={() => handleAnswerSelect(choice)}
-                  disabled={selectedAnswer !== null}
-                  className={`group flex min-h-[44px] w-full items-center justify-between rounded-[10px] border px-3.5 py-2.5 text-left text-[14px] font-medium transition-all duration-200 ${showCorrect
-                    ? 'border-emerald-500 bg-emerald-50/80 text-emerald-900 font-semibold shadow-xs'
-                    : showWrong
-                      ? 'border-rose-500 bg-rose-50/80 text-rose-900 font-semibold shadow-xs'
-                      : isSelected
-                        ? 'border-indigo-600 bg-indigo-50/70 text-indigo-900 font-semibold shadow-xs'
-                        : 'border-[#E5E7EB] bg-white text-slate-700 hover:-translate-y-[1px] hover:border-indigo-300 hover:bg-slate-50/70 hover:text-slate-900 hover:shadow-xs'
+          <div className="mt-4 space-y-2">
+            {/* Multiple Choice / Scenario */}
+            {(currentQuestion.type === 'multiple_choice' || currentQuestion.type === 'scenario') &&
+              (currentQuestion.choices || []).map((opt, idx) => {
+                const labels = ['A', 'B', 'C', 'D', 'E', 'F']
+                const isCorrect = selectedAnswer !== null && opt === currentQuestion.correctAnswer
+                const isWrong = selectedAnswer !== null && opt === selectedAnswer && opt !== currentQuestion.correctAnswer
+                return (
+                  <button
+                    key={idx}
+                    onClick={() => handleAnswerSelect(opt)}
+                    disabled={selectedAnswer !== null}
+                    className={`w-full rounded-lg border p-3 text-left text-sm transition ${
+                      isCorrect ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400' :
+                      isWrong ? 'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-600 dark:bg-rose-900/20 dark:text-rose-400' :
+                      selectedAnswer !== null ? 'border-slate-100 bg-slate-50 text-slate-400 dark:border-slate-700 dark:bg-slate-700/30 dark:text-slate-500' :
+                      'border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700 dark:border-slate-600 dark:hover:border-slate-500 dark:hover:bg-slate-700 dark:text-slate-200'
                     }`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-[12px] font-semibold transition-colors duration-200 ${showCorrect
-                        ? 'bg-emerald-600 text-white'
-                        : showWrong
-                          ? 'bg-rose-600 text-white'
-                          : isSelected
-                            ? 'bg-indigo-600 text-white'
-                            : 'bg-slate-100 text-slate-500 group-hover:bg-indigo-100 group-hover:text-indigo-700'
-                        }`}
-                    >
-                      {String.fromCharCode(65 + index)}
+                  >
+                    <span className="mr-2 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-slate-200 text-[10px] font-semibold text-slate-400 dark:border-slate-600 dark:text-slate-500">
+                      {labels[idx]}
                     </span>
-                    <span className="leading-snug">{displayChoice}</span>
+                    {opt}
+                  </button>
+                )
+              })}
+
+            {/* True / False */}
+            {currentQuestion.type === 'true_false' &&
+              ['True', 'False'].map((opt) => {
+                const isCorrect = selectedAnswer !== null && opt === currentQuestion.correctAnswer
+                const isWrong = selectedAnswer !== null && opt === selectedAnswer && opt !== currentQuestion.correctAnswer
+                return (
+                  <button
+                    key={opt}
+                    onClick={() => handleAnswerSelect(opt)}
+                    disabled={selectedAnswer !== null}
+                    className={`w-full rounded-lg border p-3 text-left text-sm font-medium transition ${
+                      isCorrect ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400' :
+                      isWrong ? 'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-600 dark:bg-rose-900/20 dark:text-rose-400' :
+                      selectedAnswer !== null ? 'border-slate-100 bg-slate-50 text-slate-400 dark:border-slate-700 dark:bg-slate-700/30 dark:text-slate-500' :
+                      'border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700 dark:border-slate-600 dark:hover:border-slate-500 dark:hover:bg-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    {opt}
+                  </button>
+                )
+              })}
+
+            {/* Fill in the Blank / Identification */}
+            {(currentQuestion.type === 'fill_blank' || currentQuestion.type === 'identification') && (
+              <div className="space-y-2">
+                <input
+                  type="text"
+                  value={textInputVal}
+                  onChange={(e) => setTextInputVal(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleTextSubmit()}
+                  placeholder="Type your answer..."
+                  disabled={selectedAnswer !== null}
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 disabled:bg-slate-50 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 dark:disabled:bg-slate-800"
+                />
+                {selectedAnswer === null && (
+                  <button onClick={handleTextSubmit} className="rounded-lg bg-brand-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-brand-700">
+                    Check Answer
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Matching */}
+            {currentQuestion.type === 'matching' && currentQuestion.pairs && (
+              <div className="space-y-2">
+                {currentQuestion.pairs.map((pair, idx) => (
+                  <div key={idx} className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate rounded-lg border border-slate-100 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600 dark:border-slate-600 dark:bg-slate-700/50 dark:text-slate-300">
+                      {pair.item}
+                    </span>
+                    <select
+                      value={matchingSelections[idx] || ''}
+                      onChange={(e) => setMatchingSelections((prev) => ({ ...prev, [idx]: e.target.value }))}
+                      disabled={selectedAnswer !== null}
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs text-slate-600 outline-none focus:border-brand-500 dark:border-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                    >
+                      <option value="">Select...</option>
+                      {currentQuestion.pairs.map((p, i) => (
+                        <option key={i} value={p.match}>{p.match}</option>
+                      ))}
+                    </select>
                   </div>
-                  {showCorrect && <CheckCircle2 size={16} className="shrink-0 text-emerald-600 ml-2" />}
-                  {showWrong && <XCircle size={16} className="shrink-0 text-rose-600 ml-2" />}
-                </button>
-              )
-            })}
+                ))}
+                {selectedAnswer === null && (
+                  <button onClick={handleMatchingSubmit} className="rounded-lg bg-brand-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-brand-700">
+                    Submit
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* Ordering */}
+            {currentQuestion.type === 'ordering' && (
+              <div className="space-y-1.5">
+                {orderingList.map((item, idx) => (
+                  <div key={idx} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-600 dark:bg-slate-700">
+                    <span className="text-[10px] font-semibold text-slate-400 w-4 dark:text-slate-500">{idx + 1}</span>
+                    <span className="flex-1 text-xs text-slate-700 dark:text-slate-200">{item}</span>
+                    <div className="flex gap-0.5">
+                      <button
+                        onClick={() => moveOrderingItem(idx, idx - 1)}
+                        disabled={idx === 0 || selectedAnswer !== null}
+                        className="rounded p-0.5 text-slate-400 hover:bg-slate-100 disabled:opacity-30 dark:text-slate-500 dark:hover:bg-slate-600"
+                      >
+                        <ArrowUp size={12} />
+                      </button>
+                      <button
+                        onClick={() => moveOrderingItem(idx, idx + 1)}
+                        disabled={idx === orderingList.length - 1 || selectedAnswer !== null}
+                        className="rounded p-0.5 text-slate-400 hover:bg-slate-100 disabled:opacity-30 dark:text-slate-500 dark:hover:bg-slate-600"
+                      >
+                        <ArrowDown size={12} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {selectedAnswer === null && (
+                  <button onClick={submitOrdering} className="rounded-lg bg-brand-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-brand-700">
+                    Submit Order
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Optional Explanation */}
-          {selectedAnswer !== null && currentQuestion.explanation && (
-            <div className="mt-3.5 max-w-[660px] rounded-[10px] border border-indigo-100 bg-indigo-50/60 p-3 text-[13px] leading-relaxed text-indigo-900">
-              <span className="font-semibold text-indigo-950">Explanation:</span> {currentQuestion.explanation}
+          {/* Feedback */}
+          {selectedAnswer !== null && (
+            <div className={`mt-4 rounded-lg p-3 text-xs ${
+              selectedAnswer === currentQuestion.correctAnswer || selectedAnswer === 'correct'
+                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/20 dark:text-emerald-400'
+                : 'bg-rose-50 text-rose-700 dark:bg-rose-900/20 dark:text-rose-400'
+            }`}>
+              <div className="flex items-center gap-1.5 mb-1">
+                {selectedAnswer === currentQuestion.correctAnswer || selectedAnswer === 'correct' ? (
+                  <><CheckCircle2 size={14} /> Correct</>
+                ) : (
+                  <><XCircle size={14} /> Incorrect</>
+                )}
+              </div>
+              {currentQuestion.explanation && (
+                <p className="mt-1 leading-relaxed text-slate-600 dark:text-slate-400">{currentQuestion.explanation}</p>
+              )}
             </div>
           )}
 
-          {/* Footer Action Buttons */}
-          <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3.5">
-            <button
-              onClick={handlePrevious}
-              disabled={currentIndex === 0}
-              className="inline-flex h-[38px] items-center justify-center gap-1.5 rounded-[8px] border border-slate-200 bg-white px-3.5 text-[13px] font-medium text-slate-700 transition-all duration-200 hover:-translate-y-[1px] hover:border-slate-300 hover:bg-slate-50 active:translate-y-0 disabled:pointer-events-none disabled:opacity-40"
-            >
-              <ArrowLeft size={15} />
-              <span>Previous</span>
-            </button>
-
-            <button
-              onClick={handleNext}
-              className="inline-flex h-[38px] items-center justify-center gap-1.5 rounded-[8px] bg-indigo-600 px-4.5 text-[13px] font-medium text-white shadow-xs transition-all duration-200 hover:-translate-y-[1px] hover:bg-indigo-500 active:translate-y-0"
-            >
-              <span>{currentIndex === questions.length - 1 ? 'Finish Quiz' : 'Next Question'}</span>
-              <ArrowRight size={15} />
-            </button>
-          </div>
+          {/* Next */}
+          {selectedAnswer !== null && (
+            <div className="mt-4 flex justify-end">
+              <button onClick={nextQuestion} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-brand-700">
+                {currentIndex < questions.length - 1 ? 'Next' : 'See Results'} <ArrowRight size={14} />
+              </button>
+            </div>
+          )}
         </div>
-      ) : (
-        <Card className="rounded-[12px] p-10 text-center border border-slate-200/80 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
-          <BrainCircuit className="mx-auto h-10 w-10 text-indigo-500" />
-          <h3 className="mt-3 text-lg font-bold text-slate-800">No Quiz Questions Found</h3>
-          <p className="mt-1 text-[13px] text-slate-500">This deck does not have a quiz generated yet.</p>
-          <Button onClick={() => navigate('/decks?tab=create')} className="mt-4 h-[42px] rounded-[10px] inline-flex items-center gap-2 text-sm font-medium">
-            Generate Quiz with AI
-          </Button>
-        </Card>
-      )}
+      ) : null}
 
       <ResultModal
         isOpen={showResult}
         score={score}
         total={questions.length}
         onClose={() => setShowResult(false)}
-        onRetry={handleRetry}
+        onRetry={restartQuiz}
       />
     </motion.div>
   )

@@ -4,14 +4,14 @@ export default function ProgressBar({ value, label, className = '', showValue = 
   return (
     <div className={`w-full ${className}`}>
       {label && (
-        <div className="mb-2 flex items-center justify-between text-sm text-slate-600">
+        <div className="mb-1.5 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
           <span>{label}</span>
-          {showValue && <span className="font-medium text-slate-700">{safeValue}%</span>}
+          {showValue && <span className="font-medium text-slate-700 dark:text-slate-200">{safeValue}%</span>}
         </div>
       )}
-      <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700">
         <div
-          className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-blue-500 transition-all duration-300"
+          className="h-full rounded-full bg-brand-600 transition-all duration-300"
           style={{ width: `${safeValue}%` }}
         />
       </div>

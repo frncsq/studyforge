@@ -32,6 +32,7 @@ const saveGeneratedStudyPack = async ({
   flashcards = [],
   multipleChoiceQuestions = [],
   trueFalseQuestions = [],
+  allQuestions = [],
 }) => {
   const client = await pool.connect();
 
@@ -63,8 +64,8 @@ const saveGeneratedStudyPack = async ({
     }
 
     for (const flashcard of flashcards) {
-      const front = String(flashcard?.front || flashcard?.question || "").trim();
-      const back = String(flashcard?.back || flashcard?.answer || "").trim();
+      const front = String(flashcard?.question || flashcard?.front || "").trim();
+      const back = String(flashcard?.answer || flashcard?.back || "").trim();
 
       if (front && back) {
         await client.query(
@@ -88,27 +89,29 @@ const saveGeneratedStudyPack = async ({
 
     const quizId = quizResult.rows[0].id;
 
-    for (const question of multipleChoiceQuestions) {
+    const questionsToSave = allQuestions.length > 0
+      ? allQuestions
+      : [
+          ...multipleChoiceQuestions.map((q) => ({ ...q, type: q.type || "multiple_choice" })),
+          ...trueFalseQuestions.map((q) => ({ ...q, type: "true_false" })),
+        ];
+
+    for (const question of questionsToSave) {
       const prompt = String(question?.question || "").trim();
-      const options = Array.isArray(question?.options) ? question.options.slice(0, 4).map(String) : [];
+      const type = String(question?.type || "multiple_choice").toLowerCase();
       const answer = String(question?.answer || "").trim();
       const explanation = String(question?.explanation || "").trim();
 
-      if (prompt && answer) {
-        await client.query(
-          `
-            INSERT INTO quiz_questions (quiz_id, question, options, answer, explanation, question_type)
-            VALUES ($1, $2, $3, $4, $5, $6)
-          `,
-          [quizId, prompt, JSON.stringify(options), answer, explanation, "multiple_choice"]
-        );
+      let optionsPayload = [];
+      if (type === "matching" && Array.isArray(question?.pairs)) {
+        optionsPayload = question.pairs;
+      } else if (type === "ordering" && Array.isArray(question?.items)) {
+        optionsPayload = question.items;
+      } else if (type === "true_false") {
+        optionsPayload = ["True", "False"];
+      } else if (Array.isArray(question?.options)) {
+        optionsPayload = question.options;
       }
-    }
-
-    for (const question of trueFalseQuestions) {
-      const prompt = String(question?.question || "").trim();
-      const rawAnswer = question?.answer;
-      const boolAnswer = typeof rawAnswer === "boolean" ? rawAnswer : String(rawAnswer).toLowerCase() === "true";
 
       if (prompt) {
         await client.query(
@@ -116,14 +119,7 @@ const saveGeneratedStudyPack = async ({
             INSERT INTO quiz_questions (quiz_id, question, options, answer, explanation, question_type)
             VALUES ($1, $2, $3, $4, $5, $6)
           `,
-          [
-            quizId,
-            prompt,
-            JSON.stringify(["True", "False"]),
-            boolAnswer ? "True" : "False",
-            "",
-            "true_false",
-          ]
+          [quizId, prompt, JSON.stringify(optionsPayload), answer, explanation, type]
         );
       }
     }

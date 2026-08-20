@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import { motion } from 'framer-motion'
-import { ArrowRight, BrainCircuit, Layers3, PencilLine, Sparkles, Trophy } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Sparkles, BookOpen, BrainCircuit } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import Card from '../components/common/Card'
 import Button from '../components/common/Button'
 import LoadingSpinner from '../components/common/LoadingSpinner'
@@ -35,158 +34,116 @@ export default function DashboardPage() {
   const totalQuizzes = decks.reduce((acc, d) => acc + (d.quizzes_count || 0), 0)
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 rounded-[32px] bg-gradient-to-r from-indigo-600 via-blue-500 to-indigo-500 p-6 text-white shadow-xl shadow-indigo-200 sm:flex-row sm:items-center sm:justify-between sm:p-8">
-        <div>
-          <p className="text-sm font-medium uppercase tracking-[0.2em] text-indigo-100">Welcome back</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-            Hey {firstName}, ready to study?
-          </h1>
-        </div>
-
-        <Button
-          variant="secondary"
-          onClick={() => navigate('/decks?tab=create')}
-          className="bg-white text-indigo-700 hover:bg-slate-100 shadow-md"
-        >
-          <Sparkles size={16} className="mr-2" /> AI Generate Deck
-        </Button>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-3">
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }}>
-          <Card className="h-full p-5">
-            <p className="text-sm text-slate-500">Total Decks</p>
-            <div className="mt-4 flex items-end justify-between gap-2">
-              <p className="text-3xl font-bold text-slate-800">{decks.length}</p>
-              <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-600">Decks</span>
-            </div>
-          </Card>
-        </motion.div>
-
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.16 }}>
-          <Card className="h-full p-5">
-            <p className="text-sm text-slate-500">Total Flashcards</p>
-            <div className="mt-4 flex items-end justify-between gap-2">
-              <p className="text-3xl font-bold text-slate-800">{totalCards}</p>
-              <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-600">Cards</span>
-            </div>
-          </Card>
-        </motion.div>
-
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.24 }}>
-          <Card className="h-full p-5">
-            <p className="text-sm text-slate-500">Total Quizzes</p>
-            <div className="mt-4 flex items-end justify-between gap-2">
-              <p className="text-3xl font-bold text-slate-800">{totalQuizzes}</p>
-              <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-600">Quizzes</span>
-            </div>
-          </Card>
-        </motion.div>
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[1.4fr_0.6fr]">
-        <Card className="p-6">
-          <div className="mb-6 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-indigo-600">Decks</p>
-              <h2 className="mt-1 text-2xl font-bold text-slate-800">Recent Saved Decks</h2>
-            </div>
-            <Link to="/decks" className="text-sm font-semibold text-indigo-600 hover:underline">
-              View all
-            </Link>
+    <div className="mx-auto max-w-5xl space-y-6">
+      {/* Welcome */}
+      <div className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-700 dark:bg-slate-800">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Welcome back</p>
+            <h1 className="mt-1 text-2xl font-bold text-slate-800 dark:text-slate-100">Hey {firstName}, ready to study?</h1>
           </div>
+           <Button onClick={() => navigate('/study?tab=create')} size="md">
+            <Sparkles size={15} /> New Deck
+          </Button>
+        </div>
+      </div>
 
-          {isLoading ? (
-            <div className="py-12 text-center">
-              <LoadingSpinner size="lg" />
-            </div>
-          ) : decks.length > 0 ? (
-            <div className="space-y-4">
-              {decks.slice(0, 4).map((deck) => (
-                <div key={deck.id} className="rounded-2xl border border-slate-200 bg-slate-50 p-4 transition hover:border-indigo-200">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <div>
-                      <h3 className="text-lg font-bold text-slate-800">{deck.title}</h3>
-                      <p className="mt-1 text-sm text-slate-600 line-clamp-1">{deck.description || 'No description provided.'}</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-600">
-                        <Sparkles size={12} /> {deck.flashcards_count || 0} cards
-                      </span>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => navigate(`/study?deckId=${deck.id}`)}
-                        className="rounded-full text-xs"
-                      >
-                        Study
-                      </Button>
-                      <Button
-                        size="sm"
-                        onClick={() => navigate(`/quiz?deckId=${deck.id}`)}
-                        className="rounded-full text-xs"
-                      >
-                        Quiz
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center">
-              <Sparkles className="mx-auto h-8 w-8 text-indigo-400" />
-              <p className="mt-3 text-base font-semibold text-slate-700">No decks generated yet</p>
-              <p className="mt-1 text-sm text-slate-500">Paste your study notes to generate your first AI deck.</p>
-              <Button onClick={() => navigate('/decks?tab=create')} className="mt-4 inline-flex items-center gap-2">
-                <PencilLine size={16} /> Create Deck with AI
-              </Button>
-            </div>
-          )}
+      {/* Stats */}
+      <div className="grid grid-cols-3 gap-4">
+        <Card className="p-4">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Decks</p>
+          <p className="mt-2 text-2xl font-bold text-slate-800 dark:text-slate-100">{decks.length}</p>
         </Card>
+        <Card className="p-4">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Flashcards</p>
+          <p className="mt-2 text-2xl font-bold text-slate-800 dark:text-slate-100">{totalCards}</p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Quizzes</p>
+          <p className="mt-2 text-2xl font-bold text-slate-800 dark:text-slate-100">{totalQuizzes}</p>
+        </Card>
+      </div>
 
-        <Card className="p-6">
-          <h2 className="text-xl font-bold text-slate-800">Quick Actions</h2>
-          <div className="mt-5 grid gap-3">
-            <button
-              onClick={() => navigate('/decks?tab=create')}
-              className="flex items-center justify-between rounded-2xl border border-indigo-100 bg-indigo-50 px-4 py-3.5 text-left text-sm font-semibold text-indigo-700 transition hover:bg-indigo-100"
-            >
-              <span className="inline-flex items-center gap-2">
-                <Sparkles size={18} /> Generate Deck with AI
-              </span>
-              <ArrowRight size={16} />
-            </button>
-            <button
-              onClick={() => navigate('/decks')}
-              className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-left text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-100"
-            >
-              <span className="inline-flex items-center gap-2">
-                <Layers3 size={18} /> My Saved Decks
-              </span>
-              <ArrowRight size={16} />
-            </button>
+      {/* Recent Decks */}
+      <Card className="p-5">
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-base font-semibold text-slate-800 dark:text-slate-100">Recent Decks</h2>
+          {decks.length > 0 && (
             <button
               onClick={() => navigate('/study')}
-              className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-left text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-100"
+              className="text-xs font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"
             >
-              <span className="inline-flex items-center gap-2">
-                <BrainCircuit size={18} /> Study Mode (Flashcards)
-              </span>
-              <ArrowRight size={16} />
+              View all
             </button>
-            <button
-              onClick={() => navigate('/quiz')}
-              className="flex items-center justify-between rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-left text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-100"
-            >
-              <span className="inline-flex items-center gap-2">
-                <Trophy size={18} /> Take Quiz
-              </span>
-              <ArrowRight size={16} />
-            </button>
+          )}
+        </div>
+
+        {isLoading ? (
+          <div className="py-10 text-center">
+            <LoadingSpinner size="md" />
           </div>
-        </Card>
+        ) : decks.length > 0 ? (
+          <div className="space-y-2">
+            {decks.slice(0, 5).map((deck) => (
+              <div
+                key={deck.id}
+                className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/50 px-4 py-3 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-700/30 dark:hover:bg-slate-700/50"
+              >
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-sm font-medium text-slate-800 truncate dark:text-slate-200">{deck.title}</h3>
+                  <p className="mt-0.5 text-xs text-slate-400 dark:text-slate-500">{deck.flashcards_count || 0} cards</p>
+                </div>
+                <div className="flex items-center gap-1.5 ml-3">
+                  <button
+                    onClick={() => navigate(`/decks?deckId=${deck.id}`)}
+                    className="rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-white hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-600 dark:hover:text-slate-200"
+                  >
+                    Study
+                  </button>
+                  <button
+                    onClick={() => navigate(`/quiz?deckId=${deck.id}`)}
+                    className="rounded-md bg-brand-600 px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-brand-700"
+                  >
+                    Quiz
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="py-10 text-center">
+            <p className="text-sm font-medium text-slate-600 dark:text-slate-300">No decks yet</p>
+            <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">Paste your notes to generate your first study deck.</p>
+            <Button onClick={() => navigate('/study?tab=create')} size="sm" className="mt-4">
+              <Sparkles size={14} /> Create with AI
+            </Button>
+          </div>
+        )}
+      </Card>
+
+      {/* Quick Actions */}
+      <div className="grid grid-cols-3 gap-3">
+        <button
+          onClick={() => navigate('/study?tab=create')}
+          className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-center transition hover:border-brand-200 hover:bg-brand-50/50 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-brand-500/30 dark:hover:bg-brand-900/20"
+        >
+          <Sparkles size={18} className="text-brand-600 dark:text-brand-400" />
+          <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Generate</span>
+        </button>
+        <button
+          onClick={() => navigate('/decks')}
+          className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-center transition hover:border-brand-200 hover:bg-brand-50/50 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-brand-500/30 dark:hover:bg-brand-900/20"
+        >
+          <BookOpen size={18} className="text-brand-600 dark:text-brand-400" />
+          <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Study</span>
+        </button>
+        <button
+          onClick={() => navigate('/quiz')}
+          className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-center transition hover:border-brand-200 hover:bg-brand-50/50 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-brand-500/30 dark:hover:bg-brand-900/20"
+        >
+          <BrainCircuit size={18} className="text-brand-600 dark:text-brand-400" />
+          <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Quiz</span>
+        </button>
       </div>
     </div>
   )

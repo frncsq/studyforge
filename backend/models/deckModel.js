@@ -81,6 +81,7 @@ const getDeckById = async (id) => {
     [id]
   );
 
+  const allQuestions = [];
   const multipleChoice = [];
   const trueFalse = [];
 
@@ -98,11 +99,14 @@ const getDeckById = async (id) => {
 
     const item = {
       id: row.question_id,
+      type: row.question_type || "multiple_choice",
       question: row.question,
-      options: parsedOptions || [],
+      options: Array.isArray(parsedOptions) ? parsedOptions : [],
       answer: row.answer,
       explanation: row.explanation || "",
     };
+
+    allQuestions.push(item);
 
     if (row.question_type === "true_false") {
       trueFalse.push({
@@ -125,6 +129,7 @@ const getDeckById = async (id) => {
       answer: f.answer,
     })),
     quiz: {
+      allQuestions,
       multipleChoice,
       trueFalse,
     },

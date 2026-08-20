@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { ArrowRight, Mail, Lock, Sparkles } from 'lucide-react'
+import { Mail, Lock, Sparkles } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import toast from 'react-hot-toast'
 import Button from '../components/common/Button'
@@ -37,24 +37,22 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 via-indigo-50 to-blue-50 p-4">
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 dark:bg-slate-900">
       <motion.div
-        initial={{ opacity: 0, y: 16 }}
+        initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-md rounded-[32px] border border-slate-200 bg-white/85 p-8 shadow-2xl shadow-indigo-100 backdrop-blur-sm"
+        transition={{ duration: 0.3 }}
+        className="w-full max-w-sm"
       >
-        <div className="mb-8 flex items-center justify-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-500 shadow-lg shadow-indigo-200">
-            <Sparkles className="h-6 w-6 text-white" />
-          </div>
-        </div>
-
         <div className="mb-8 text-center">
-          <h1 className="text-3xl font-bold text-slate-800">Welcome back</h1>
-          <p className="mt-2 text-sm text-slate-500">Log in to continue your study streak.</p>
+          <div className="mb-4 inline-flex items-center justify-center rounded-xl bg-brand-600 p-2.5">
+            <Sparkles size={20} className="text-white" />
+          </div>
+          <h1 className="text-xl font-bold text-slate-800 dark:text-slate-100">Welcome back</h1>
+          <p className="mt-1.5 text-sm text-slate-500 dark:text-slate-400">Sign in to continue studying.</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-4">
           <Input
             label="Email"
             id="email"
@@ -62,53 +60,32 @@ export default function LoginPage() {
             placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            icon={<Mail size={16} />}
+            icon={<Mail size={15} />}
             required
           />
           <Input
             label="Password"
             id="password"
             type="password"
-            placeholder="••••••••"
+            placeholder="Enter your password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            icon={<Lock size={16} />}
+            icon={<Lock size={15} />}
             required
           />
 
-          <div className="flex items-center justify-between text-sm">
-            <label className="inline-flex items-center gap-2 text-slate-600">
-              <input
-                type="checkbox"
-                className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
-                defaultChecked
-              />
-              Remember me
-            </label>
-            <span className="font-medium text-indigo-600 hover:underline cursor-pointer">
-              Forgot password?
-            </span>
-          </div>
-
           <Button
             type="submit"
-            variant="primary"
-            className="w-full justify-center gap-2 py-3 text-base"
+            className="w-full justify-center py-2.5"
             disabled={isSubmitting}
           >
-            {isSubmitting ? (
-              <LoadingSpinner size="sm" />
-            ) : (
-              <>
-                Log in <ArrowRight size={18} />
-              </>
-            )}
+            {isSubmitting ? <LoadingSpinner size="sm" /> : 'Sign in'}
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-sm text-slate-500">
-          Don’t have an account?{' '}
-          <Link to="/register" className="font-semibold text-indigo-600 hover:underline">
+        <p className="mt-5 text-center text-sm text-slate-500 dark:text-slate-400">
+          Don't have an account?{' '}
+          <Link to="/register" className="font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300">
             Create one
           </Link>
         </p>
